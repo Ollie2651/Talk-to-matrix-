@@ -8,6 +8,8 @@
 using namespace uop_msb;
 using namespace chrono;
 
+LCD_16X2_DISPLAY gameLcd;
+
 DigitalIn ButtonA(PG_0);
 DigitalIn ButtonB(PG_1);
 DigitalIn ButtonC(PG_2, PullDown);
@@ -46,8 +48,8 @@ void CheckForWin()
 {
     if (column == RandCol && Binary == BinaryRand)
     {
-        printf("You WIN!\n");
-        fflush(stdout);
+        gameLcd.cls();
+        gameLcd.printf("You Win!");
         while (true) {}
     }
 }
@@ -58,6 +60,8 @@ int main()
     GetRNG();
 
     tmr.start();
+
+    gameLcd.cls();
 
     auto lastTime = tmr.elapsed_time();
 
