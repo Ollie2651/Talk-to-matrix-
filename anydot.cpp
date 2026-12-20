@@ -42,6 +42,16 @@ int GetRNG();
 
 void MoveDot(microseconds now, microseconds& lastTime);
 
+void CheckForWin()
+{
+    if (column == RandCol && Binary == BinaryRand)
+    {
+        printf("You WIN!\n");
+        fflush(stdout);
+        while (true) {}
+    }
+}
+
 int main()
 {
 
@@ -59,6 +69,8 @@ int main()
 
     while(1)
     {
+        CheckForWin();
+
         auto now = tmr.elapsed_time();
 
         matrix.enable(false);
@@ -67,13 +79,7 @@ int main()
         wait_us(1000);
 
         MoveDot(now, lastTime);
-
-        if(column == RandCol && Binary == BinaryRand)
-        {
-            printf("You WIN!\n");
-            fflush(stdout);
-            while (true) {}
-        }
+        CheckForWin();
 
         matrix.enable(false);
         matrix.write(RandCol, BinaryRand); //display random dot at random column and row
@@ -88,7 +94,7 @@ int main()
 
         if (adjacent)
         { 
-            if ((rand() % 10 + 1) == 1)
+            if ((rand() % 20 + 1) == 1)//change chance to win here
             {
                 while((column != RandCol) || (Binary != BinaryRand))
                 {
@@ -98,15 +104,13 @@ int main()
                     matrix.enable(true);
                     wait_us(1000);  
                     MoveDot(now, lastTime);
+                    CheckForWin();
 
                     matrix.enable(false);
                     matrix.write(RandCol, BinaryRand); //display random dot at random column and row
                     matrix.enable(true);
                     wait_us(1000);
                 }
-                printf("You WIN!\n");
-                fflush(stdout);
-                while(1){}
             }
             else
             {
@@ -143,11 +147,13 @@ int GetRNG()
 
 void MoveDot(microseconds now, microseconds& lastTime)
 {
-    if (ButtonA == 1 && now - lastTime >= milliseconds(200)) {Binary >>= 1; lastTime = now;} //move dot right
-    else if (ButtonC == 1 && now - lastTime >= milliseconds(200)) {Binary <<= 1; lastTime = now;} //move dot left
-    else if (ButtonB == 1 && now - lastTime >= milliseconds(200)) {column --; lastTime = now;} //move dot down
-    else if (ButtonD == 1 && now - lastTime >= milliseconds(200)) {column ++; lastTime = now;} //move dot up
+    if (ButtonA == 1 && now - lastTime >= milliseconds(150)) {Binary >>= 1; lastTime = now;} //move dot right
+    else if (ButtonC == 1 && now - lastTime >= milliseconds(150)) {Binary <<= 1; lastTime = now;} //move dot left
+    else if (ButtonB == 1 && now - lastTime >= milliseconds(150)) {column --; lastTime = now;} //move dot down
+    else if (ButtonD == 1 && now - lastTime >= milliseconds(150)) {column ++; lastTime = now;} //move dot up
 
     if (Binary > BinaryEnd){Binary = BinaryStart;} //move dot to left side of matrix if it goes off the right side
     if (Binary < BinaryStart){Binary = BinaryEnd;} //move dot to right side of matrix if it goes off the left side
+    if (column > 7){column = 0;} //move dot to bottom of matrix if it goes to the top
+    if (column < 0){column = 7;} //move dot to top of matrix if it goes to the bottom
 }
