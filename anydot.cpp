@@ -2,6 +2,7 @@
 #include "uop_msb.h"
 #include "Matrix.h"
 #include "trng_api.h"
+#include "TrafficLights.h"
 #include <chrono>
 #include <cstdint>
 using namespace uop_msb;
@@ -12,8 +13,23 @@ DigitalIn ButtonB(PG_1);
 DigitalIn ButtonC(PG_2, PullDown);
 DigitalIn ButtonD(PG_3, PullDown);
 
+Timer tmr;
+
 // Explicitly reference the support-board's pre-created matrix object
 extern Matrix matrix;
+
+Ticker dimmer;
+
+constexpr uint8_t pwmSteps = 10;
+constexpr uint8_t onSteps = 1; // About 10% brightness
+uint8_t pwmPhase = 0;
+
+void brightnessTick()
+{
+    pwmPhase = (pwmPhase + 1) % pwmSteps;
+    matrix.enable(pwmPhase < onSteps);
+}
+
 int Binary = 0b0000000010000000;
 int BinaryStart = 0b0000000000000001;
 int BinaryEnd = 0b1000000000000000;
@@ -22,9 +38,87 @@ int RandRow;
 int RandCol;
 int BinaryRand;
 
+int GetRNG();
+
+void MoveDot(microseconds now, microseconds& lastTime);
+
 int main()
 {
 
+    GetRNG();
+
+    tmr.start();
+
+    auto lastTime = tmr.elapsed_time();
+
+    matrix.clear();
+    matrix.enable(false);
+    dimmer.attach(&brightnessTick, microseconds(100));
+    matrix.enable(true);
+    column = 4;
+
+    while(1)
+    {
+        auto now = tmr.elapsed_time();
+
+        matrix.enable(false);
+        matrix.write(column, Binary);//display dot at column and row
+        matrix.enable(true);
+        wait_us(1000);
+
+        MoveDot(now, lastTime);
+
+        if(column == RandCol && Binary == BinaryRand)
+        {
+            printf("You WIN!\n");
+            fflush(stdout);
+            while (true) {}
+        }
+
+        matrix.enable(false);
+        matrix.write(RandCol, BinaryRand); //display random dot at random column and row
+        matrix.enable(true);
+        wait_us(1000);
+
+        bool adjacent =
+        (column == RandCol &&
+        (BinaryRand == (Binary << 1) || BinaryRand == (Binary >> 1))) ||
+        (Binary == BinaryRand &&
+        (RandCol == column + 1 || RandCol == column - 1));
+
+        if (adjacent)
+        { 
+            if ((rand() % 10 + 1) == 1)
+            {
+                while((column != RandCol) || (Binary != BinaryRand))
+                {
+                    auto now = tmr.elapsed_time();
+                    matrix.enable(false);
+                    matrix.write(column, Binary);//display dot at column and row
+                    matrix.enable(true);
+                    wait_us(1000);  
+                    MoveDot(now, lastTime);
+
+                    matrix.enable(false);
+                    matrix.write(RandCol, BinaryRand); //display random dot at random column and row
+                    matrix.enable(true);
+                    wait_us(1000);
+                }
+                printf("You WIN!\n");
+                fflush(stdout);
+                while(1){}
+            }
+            else
+            {
+                GetRNG();
+            } 
+        }
+        
+    }  
+}
+
+int GetRNG()
+{
     trng_t rng;
     trng_init(&rng);
 
@@ -39,34 +133,21 @@ int main()
     }
 
     trng_free(&rng);
-    srand(seed);
-
-    matrix.clear();
-    matrix.enable(true);
-    column = 4;
+    srand(seed);    
     
     RandRow = rand() % 16;
     RandCol = rand() % 8;
     
-    BinaryRand = 1u << RandRow;
+    BinaryRand = 0000000000000001 << RandRow;
+}
 
-    while(1)
-    {
-        matrix.enable(false);
-        matrix.write(column, Binary);//display dot at column and row
-        matrix.enable(true);
-        wait_us(1000);
+void MoveDot(microseconds now, microseconds& lastTime)
+{
+    if (ButtonA == 1 && now - lastTime >= milliseconds(200)) {Binary >>= 1; lastTime = now;} //move dot right
+    else if (ButtonC == 1 && now - lastTime >= milliseconds(200)) {Binary <<= 1; lastTime = now;} //move dot left
+    else if (ButtonB == 1 && now - lastTime >= milliseconds(200)) {column --; lastTime = now;} //move dot down
+    else if (ButtonD == 1 && now - lastTime >= milliseconds(200)) {column ++; lastTime = now;} //move dot up
 
-        if (ButtonA == 1) {Binary >>= 1; wait_us(200000);} //move dot right
-        else if (ButtonC == 1) {Binary <<= 1; wait_us(200000);} //move dot left
-        else if (ButtonB == 1) {column --; wait_us(200000);} //move dot down
-        else if (ButtonD == 1) {column ++; wait_us(200000);} //move dot up
-        if (Binary > BinaryEnd){Binary = BinaryStart;} //move dot to left side of matrix if it goes off the right side
-        if (Binary < BinaryStart){Binary = BinaryEnd;} //move dot to right side of matrix if it goes off the left side
-        
-        matrix.enable(false);
-        matrix.write(RandCol, BinaryRand); //display random dot at random column and row
-        matrix.enable(true);
-        wait_us(1000);
-    }
+    if (Binary > BinaryEnd){Binary = BinaryStart;} //move dot to left side of matrix if it goes off the right side
+    if (Binary < BinaryStart){Binary = BinaryEnd;} //move dot to right side of matrix if it goes off the left side
 }
